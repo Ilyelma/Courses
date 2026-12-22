@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Liste de courses</title>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Courses">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.png">
+<link rel="apple-touch-icon" href="./icon.png">
+<style>
+  :root {
+    color-scheme: light dark;
+    --fond: #fff; --texte: #1c1c1e; --gris: #6b6b70; --trait: #d9d9de;
+    --champ: #f2f2f5; --accent: #17683a; --sur-accent: #fff; --rouge: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fond: #000; --texte: #f2f2f7; --gris: #98989f; --trait: #38383a;
+      --champ: #1c1c1e; --accent: #7bd197; --sur-accent: #06250f; --rouge: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; background: var(--fond); color: var(--texte);
+    font: 17px/1.35 -apple-system, system-ui, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  header, main {
+    max-width: 640px; margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+  header {
+    position: sticky; top: 0; z-index: 1; background: var(--fond);
+    padding-top: calc(8px + env(safe-area-inset-top));
+    border-bottom: 1px solid var(--trait);
+  }
+  main { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+
+  button, input { font: inherit; color: inherit; touch-action: manipulation; }
+  button {
+    min-height: 48px; padding: 0 16px; border: 0; border-radius: 10px;
+    background: var(--champ); color: var(--accent); font-weight: 600;
+  }
+  button:active { opacity: .6; }
+  button:disabled { color: var(--gris); }
+  .principal { background: var(--accent); color: var(--sur-accent); }
+  .nu { background: none; }
+  .danger { color: var(--rouge); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: -2px; }
+  input[type=text] {
+    width: 100%; min-width: 0; min-height: 48px; padding: 0 12px;
+    border: 1px solid var(--gris); border-radius: 10px;
+    background: var(--champ); -webkit-appearance: none; appearance: none;
+  }
+
+  ::placeholder { color: var(--gris); opacity: 1; }
+
+  #ajout { display: flex; gap: 8px; }
+  .barre { display: flex; align-items: center; justify-content: space-between; min-height: 56px; }
+  .barre .nu { margin-right: -16px; flex: none; }
+  #avancement { font-weight: 600; font-variant-numeric: tabular-nums; }
+  #texte-message {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    overflow: hidden; overflow-wrap: anywhere;
+  }
+
+  #liste { list-style: none; margin: 0; padding: 0; }
+  #liste li { display: flex; align-items: stretch; border-bottom: 1px solid var(--trait); }
+  #liste label {
+    flex: 1; min-width: 0; min-height: 56px; padding: 12px 0;
+    display: flex; align-items: center; gap: 14px;
+    cursor: pointer; touch-action: manipulation;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  #liste input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
+  #liste span { min-width: 0; overflow-wrap: anywhere; }
+  #liste .coche span { color: var(--gris); text-decoration: line-through; }
+  #liste button { flex: none; width: 48px; margin-right: -12px; padding: 0; color: var(--gris); font-size: 22px; }
+  .signale { animation: signale 1.6s ease-out; }
+  @keyframes signale { from, 40% { background: var(--champ); box-shadow: 0 0 0 2px var(--accent); } }
+
+  #vide { margin: 48px 0; text-align: center; color: var(--gris); }
+  footer { display: flex; gap: 8px; margin-top: 32px; }
+  footer button { flex: 1; }
+
+  /* En haut de l'écran pour rester au-dessus du clavier. */
+  dialog {
+    width: calc(100% - 32px); max-width: 480px; margin: calc(16px + env(safe-area-inset-top)) auto auto;
+    padding: 16px; border: 1px solid var(--trait); border-radius: 14px;
+    background: var(--fond); color: var(--texte);
+  }
+  dialog::backdrop { background: rgb(0 0 0 / .45); }
+  dialog form { display: grid; gap: 12px; }
+  dialog p { margin: 0; color: var(--rouge); overflow-wrap: anywhere; }
+  dialog div { display: flex; gap: 8px; }
+  dialog div button { flex: 1; }
+</style>
+</head>
+<body>
+<header>
+  <form id="ajout">
+    <input id="champ" type="text" aria-label="Nouvel article" placeholder="Nouvel article" autocomplete="off" enterkeyhint="done">
+    <button class="principal">Ajouter</button>
+  </form>
+  <div class="barre" id="etat">
+    <span id="avancement"></span>
+    <button class="nu" id="nouvelle" type="button">Nouvelle course</button>
+  </div>
+  <div class="barre" id="message" hidden>
+    <span id="texte-message" role="status"></span>
+    <button class="nu" id="annuler" type="button">Annuler</button>
+  </div>
+</header>
+
+<main>
+  <p id="vide" hidden>Ajoutez votre premier article</p>
+  <ul id="liste"></ul>
+  <footer>
+    <button id="exporter" type="button">Exporter</button>
+    <button id="importer" type="button">Importer</button>
+    <input id="fichier" type="file" accept=".json,application/json" hidden>
+  </footer>
+</main>
+
+<dialog id="edition" aria-label="Modifier l'article">
+  <form id="form-edition">
+    <input id="nom" type="text" aria-label="Nom de l'article" autocomplete="off" enterkeyhint="done">
+    <p id="erreur" role="alert" hidden></p>
+    <button class="principal">Enregistrer</button>
+    <div>
+      <button class="danger" id="supprimer" type="button">Supprimer</button>
+      <button id="fermer" type="button">Annuler</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+// Format enregistré : [{ nom: "Lait", coche: false }, …]. Ne pas changer sans convertir l'existant.
+const CLE = 'liste-de-courses';
+const lire = () => JSON.parse(localStorage.getItem(CLE) ?? '[]');
+
+let articles = lire();
+let lignes = new Map();
+let enEdition, minuterie;
+
+const nettoyer = nom => nom.normalize('NFC').trim().replace(/\s+/g, ' ');
+const trouver = (liste, nom) => liste.find(a => a.nom.toLocaleLowerCase('fr') === nom.toLocaleLowerCase('fr'));
+const dejaLa = article => `« ${article.nom} » est déjà dans la liste`;
+
+// À appeler avant enregistrer(), pour ne pas masquer une erreur d'enregistrement.
+function dire(texte, annuler) {
+  clearTimeout(minuterie);
+  $('etat').hidden = !!texte;
+  $('message').hidden = !texte;
+  $('texte-message').textContent = texte;
+  $('annuler').hidden = !annuler;
+  $('annuler').onclick = annuler;
+  if (texte) minuterie = setTimeout(dire, 6000, '');
+}
+
+function enregistrer() {
+  try {
+    localStorage.setItem(CLE, JSON.stringify(articles));
+  } catch {
+    dire('Enregistrement impossible. Exportez la liste pour ne pas la perdre.');
+  }
+  afficher();
+}
+
+function afficher() {
+  lignes = new Map([...articles].sort((a, b) => a.coche - b.coche).map(a => [a, creerLigne(a)]));
+  $('liste').replaceChildren(...lignes.values());
+  const coches = articles.filter(a => a.coche).length;
+  $('avancement').textContent = articles.length ? `${coches} sur ${articles.length}` : '';
+  $('nouvelle').disabled = !coches;
+  $('vide').hidden = articles.length > 0;
+  $('exporter').disabled = !articles.length;
+}
+
+function creerLigne(article) {
+  const ligne = document.createElement('li');
+  const label = document.createElement('label');
+  const case_ = document.createElement('input');
+  const nom = document.createElement('span');
+  const modifier = document.createElement('button');
+
+  ligne.className = article.coche ? 'coche' : '';
+  case_.type = 'checkbox';
+  case_.checked = article.coche;
+  case_.onchange = () => {
+    article.coche = case_.checked;
+    enregistrer();
+    lignes.get(article).querySelector('input').focus({ preventScroll: true });
+  };
+  nom.textContent = article.nom;
+  modifier.type = 'button';
+  modifier.className = 'nu';
+  modifier.textContent = '⋯';
+  modifier.setAttribute('aria-label', `Modifier ${article.nom}`);
+  modifier.onclick = () => {
+    enEdition = article;
+    $('nom').value = article.nom;
+    $('erreur').hidden = true;
+    $('edition').showModal();
+  };
+
+  label.append(case_, nom);
+  ligne.append(label, modifier);
+  return ligne;
+}
+
+function signaler(article) {
+  const ligne = lignes.get(article);
+  ligne.scrollIntoView({ block: 'center' });
+  ligne.classList.add('signale');
+  ligne.onanimationend = () => ligne.classList.remove('signale');
+}
+
+$('ajout').onsubmit = e => {
+  e.preventDefault();
+  $('champ').focus();
+  const nom = nettoyer($('champ').value);
+  if (!nom) return;
+  const doublon = trouver(articles, nom);
+  if (doublon) {
+    dire(dejaLa(doublon));
+    signaler(doublon);
+    return;
+  }
+  const article = { nom, coche: false };
+  articles.push(article);
+  $('champ').value = '';
+  dire('');
+  enregistrer();
+  signaler(article);
+};
+
+$('nouvelle').onclick = () => {
+  if (!confirm('Commencer une nouvelle course ? Tous les articles seront décochés.')) return;
+  for (const a of articles) a.coche = false;
+  enregistrer();
+  scrollTo(0, 0);
+};
+
+$('form-edition').onsubmit = e => {
+  e.preventDefault();
+  const nom = nettoyer($('nom').value);
+  const doublon = trouver(articles.filter(a => a !== enEdition), nom);
+  if (!nom || doublon) {
+    $('erreur').textContent = nom ? dejaLa(doublon) : 'Le nom est vide';
+    $('erreur').hidden = false;
+    return;
+  }
+  enEdition.nom = nom;
+  $('edition').close();
+  dire('');
+  enregistrer();
+};
+
+$('supprimer').onclick = () => {
+  const article = enEdition;
+  const position = articles.indexOf(article);
+  articles.splice(position, 1);
+  $('edition').close();
+  dire(`« ${article.nom} » supprimé`, () => {
+    articles.splice(position, 0, article);
+    dire('');
+    enregistrer();
+    signaler(article);
+  });
+  enregistrer();
+};
+
+$('fermer').onclick = () => $('edition').close();
+
+$('exporter').onclick = async () => {
+  const nom = `courses-${new Date().toLocaleDateString('sv')}.json`; // « sv » donne AAAA-MM-JJ
+  const fichier = new File([JSON.stringify(articles, null, 2)], nom, { type: 'application/json' });
+  // Sur iPhone, la feuille du système permet « Enregistrer dans Fichiers » ; ailleurs, téléchargement.
+  if (navigator.canShare?.({ files: [fichier] })) {
+    try {
+      await navigator.share({ files: [fichier] });
+    } catch (e) {
+      if (e.name !== 'AbortError') dire('Export impossible');
+    }
+    return;
+  }
+  const lien = document.createElement('a');
+  lien.href = URL.createObjectURL(fichier);
+  lien.download = nom;
+  lien.click();
+  setTimeout(() => URL.revokeObjectURL(lien.href), 60000);
+};
+
+$('importer').onclick = () => $('fichier').click();
+
+$('fichier').onchange = async () => {
+  const fichier = $('fichier').files[0];
+  if (!fichier) return;
+  const importes = [];
+  try {
+    for (const { nom, coche } of JSON.parse(await fichier.text())) {
+      const propre = nettoyer(nom);
+      if (propre && !trouver(importes, propre)) importes.push({ nom: propre, coche: coche === true });
+    }
+  } catch {
+    importes.length = 0;
+  }
+  $('fichier').value = '';
+  if (!importes.length) return dire('Ce fichier n’est pas une sauvegarde valide');
+  if (articles.length && !confirm(`Remplacer la liste actuelle (${articles.length}) par celle du fichier (${importes.length}) ?`)) return;
+  articles = importes;
+  dire('Liste importée');
+  enregistrer();
+};
+
+// Liste modifiée dans un autre onglet : la relire pour ne pas l'écraser.
+addEventListener('storage', () => {
+  $('edition').close();
+  dire('');
+  articles = lire();
+  afficher();
+});
+
+afficher();
+navigator.storage?.persist?.();
+navigator.serviceWorker?.register('./sw.js');
+</script>
+</body>
+</html>

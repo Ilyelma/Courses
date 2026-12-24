@@ -1,6 +1,6 @@
 // Changer ce numéro à chaque modification d'un fichier.
-const VERSION = 'courses-v1';
-const FICHIERS = ['./', './index.html', './manifest.webmanifest', './icon.png'];
+const VERSION = 'courses-v2';
+const FICHIERS = ['./', './index.html', './style.css', './app.js', './logique.js', './manifest.webmanifest', './icon.png'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();
